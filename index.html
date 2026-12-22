@@ -9,20 +9,23 @@
 <meta name="apple-mobile-web-app-capable" content="yes">
 <meta name="apple-mobile-web-app-title" content="Line Battle">
 <meta name="theme-color" content="#452b1a">
+<link rel="preload" href="GrenzeGotisch.ttf" as="font" type="font/ttf" crossorigin>
 <style>
+/* The game's own lettering (Grenze Gotisch, SIL Open Font License). */
+@font-face { font-family: "Grenze Gotisch"; src: url("GrenzeGotisch.ttf") format("truetype"); font-weight: 100 900; font-display: block; }
 html, body { margin: 0; height: 100%; overflow: hidden; background: #452b1a; color: #ffe699; touch-action: none; overscroll-behavior: none;
-	-webkit-user-select: none; user-select: none; -webkit-touch-callout: none; font-family: Georgia, "Times New Roman", serif; }
+	-webkit-user-select: none; user-select: none; -webkit-touch-callout: none; font-family: "Grenze Gotisch", Georgia, serif; font-weight: 500; }
 #canvas { display: block; outline: none; touch-action: none; }
 #status, #turn { position: fixed; inset: 0; display: flex; flex-direction: column; align-items: center; justify-content: center; gap: 14px;
 	background: #452b1a; text-align: center; padding: 24px; box-sizing: border-box; }
 #status h1 { margin: 0; font-size: clamp(32px, 8vw, 56px); line-height: 1.05; }
-#status p, #turn p { margin: 0; color: #f2e6c7; font-size: 16px; max-width: 34em; }
+#status p, #turn p { margin: 0; color: #f2e6c7; font-size: 20px; max-width: 34em; }
 #bar { width: min(320px, 70vw); height: 12px; border: 2px solid #8c6b40; background: #2a1a0f; }
 #fill { width: 0; height: 100%; background: #d9ad40; }
 #start { display: none; flex-direction: column; align-items: center; gap: 12px; }
-#start button { font: inherit; font-size: 20px; min-width: 240px; min-height: 56px; padding: 10px 24px; color: #ffe699; background: #6b4a29;
+#start button { font: inherit; font-size: 24px; min-width: 240px; min-height: 56px; padding: 10px 24px; color: #ffe699; background: #6b4a29;
 	border: 2px solid #2a1a0f; border-radius: 4px; cursor: pointer; }
-#start #plain { font-size: 16px; min-height: 46px; background: none; border-color: #8c6b40; }
+#start #plain { font-size: 20px; min-height: 46px; background: none; border-color: #8c6b40; }
 #start button:active { background: #8c6b40; }
 #turn { display: none; z-index: 2; }
 #turn svg { width: 72px; height: 72px; }
@@ -50,7 +53,7 @@ html, body { margin: 0; height: 100%; overflow: hidden; background: #452b1a; col
 <script src="index.js"></script>
 <script>
 // THE PAGE AROUND THE GAME. Godot fills in the $GODOT_ words when it exports.
-const CONFIG = {"args":[],"canvasResizePolicy":2,"emscriptenPoolSize":8,"ensureCrossOriginIsolationHeaders":true,"executable":"index","experimentalVK":true,"fileSizes":{"index.pck":6135520,"index.wasm":39514754},"focusCanvas":true,"gdextensionLibs":[],"godotPoolSize":4};
+const CONFIG = {"args":[],"canvasResizePolicy":2,"emscriptenPoolSize":8,"ensureCrossOriginIsolationHeaders":true,"executable":"index","experimentalVK":true,"fileSizes":{"index.pck":6159204,"index.wasm":39514754},"focusCanvas":true,"gdextensionLibs":[],"godotPoolSize":4};
 const words = document.getElementById('words'), fill = document.getElementById('fill');
 
 // A phone screen has three or more real pixels to every page pixel. Drawing at
@@ -60,7 +63,7 @@ if (trueRatio > 2) Object.defineProperty(window, 'devicePixelRatio', { get: () =
 
 // tools/build_web.py packs the two big files small and lists them here, with
 // their full sizes. The page unpacks them as they arrive.
-const PACKED = {"index.wasm": {"file": "index-wasm.bin", "packed": 10074695}, "index.pck": {"file": "index-pck.bin", "packed": 4899270}};
+const PACKED = {"index.wasm": {"file": "index-wasm.bin", "packed": 10074695}, "index.pck": {"file": "index-pck.bin", "packed": 4921822}};
 const plainFetch = window.fetch.bind(window);
 const total = Object.values(PACKED).reduce((sum, p) => sum + p.packed, 0);
 let received = 0;
