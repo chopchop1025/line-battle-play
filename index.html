@@ -149,7 +149,8 @@ function showStart() {
 	plain.onclick = play;
 	full.onclick = async () => {
 		try {
-			await goFull.call(page, { navigationUI: 'hide' });
+			// Some browsers never answer. Then the game starts anyway after a second.
+			await Promise.race([goFull.call(page, { navigationUI: 'hide' }), new Promise(done => setTimeout(done, 1200))]);
 			// Android can also keep the picture sideways. Others refuse: no harm done.
 			if (screen.orientation && screen.orientation.lock) screen.orientation.lock('landscape').catch(() => {});
 			play();
