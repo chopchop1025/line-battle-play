@@ -1,11 +1,11 @@
 # Line Battle
 
-A Napoleonic battle game that runs in the browser, on a computer or a phone.
+A Napoleonic battle game that runs in the browser.
 
 **Play it here: https://chopchop1025.github.io/line-battle-play/**
 
-On an iPhone: open the link in Safari, tap Share, then Add to Home Screen, and
-open the game from the new icon. That hides Safari's address bars.
+Made for a computer with a mouse and keyboard, in an up-to-date Chrome, Edge,
+Firefox or Safari. Nothing to install.
 
 Saved games stay in the browser you play in.
 
