@@ -1,0 +1,174 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<title>Line Battle</title>
+<meta name="claude:search" content="A Napoleonic battle game played in the browser, by touch or with a mouse. The player commands a French army seen from above: places the units, writes orders while the battle is paused, and sends them out by rider. It has a tutorial, quick battles and a campaign. Dark wood menus and a painted map. Also a wargame, Kriegsspiel or real-time strategy game.">
+<meta name="viewport" content="width=device-width, initial-scale=1, maximum-scale=1, user-scalable=no">
+<meta name="mobile-web-app-capable" content="yes">
+<meta name="apple-mobile-web-app-capable" content="yes">
+<meta name="apple-mobile-web-app-title" content="Line Battle">
+<meta name="theme-color" content="#452b1a">
+<style>
+html, body { margin: 0; height: 100%; overflow: hidden; background: #452b1a; color: #ffe699; touch-action: none; overscroll-behavior: none;
+	-webkit-user-select: none; user-select: none; -webkit-touch-callout: none; font-family: Georgia, "Times New Roman", serif; }
+#canvas { display: block; outline: none; touch-action: none; }
+#status, #turn { position: fixed; inset: 0; display: flex; flex-direction: column; align-items: center; justify-content: center; gap: 14px;
+	background: #452b1a; text-align: center; padding: 24px; box-sizing: border-box; }
+#status h1 { margin: 0; font-size: clamp(32px, 8vw, 56px); line-height: 1.05; }
+#status p, #turn p { margin: 0; color: #f2e6c7; font-size: 16px; max-width: 34em; }
+#bar { width: min(320px, 70vw); height: 12px; border: 2px solid #8c6b40; background: #2a1a0f; }
+#fill { width: 0; height: 100%; background: #d9ad40; }
+#start { display: none; flex-direction: column; align-items: center; gap: 12px; }
+#start button { font: inherit; font-size: 20px; min-width: 240px; min-height: 56px; padding: 10px 24px; color: #ffe699; background: #6b4a29;
+	border: 2px solid #2a1a0f; border-radius: 4px; cursor: pointer; }
+#start #plain { font-size: 16px; min-height: 46px; background: none; border-color: #8c6b40; }
+#start button:active { background: #8c6b40; }
+#turn { display: none; z-index: 2; }
+#turn svg { width: 72px; height: 72px; }
+@media (orientation: portrait) and (pointer: coarse) { #turn { display: flex; } }
+</style>
+<link id="-gd-engine-icon" rel="icon" type="image/png" href="index.icon.png" />
+<link rel="apple-touch-icon" href="index.apple-touch-icon.png"/>
+
+</head>
+<body>
+<canvas id="canvas" tabindex="0">This browser cannot show the game.</canvas>
+<div id="status">
+	<h1>Line Battle</h1>
+	<p id="words">Bringing up the army...</p>
+	<div id="bar"><div id="fill"></div></div>
+	<div id="start">
+		<button id="full">Play full screen</button>
+		<button id="plain">Play without full screen</button>
+	</div>
+</div>
+<div id="turn">
+	<svg viewBox="0 0 72 72" fill="none" stroke="#ffe699" stroke-width="4" aria-hidden="true"><rect x="8" y="22" width="56" height="30" rx="5"/><path d="M24 10a34 34 0 0 1 26 2m0 0-9-5m9 5-7 7"/></svg>
+	<p>Turn your phone on its side to play.</p>
+</div>
+<script src="index.js"></script>
+<script>
+// THE PAGE AROUND THE GAME. Godot fills in the $GODOT_ words when it exports.
+const CONFIG = {"args":[],"canvasResizePolicy":2,"emscriptenPoolSize":8,"ensureCrossOriginIsolationHeaders":true,"executable":"index","experimentalVK":true,"fileSizes":{"index.pck":6135520,"index.wasm":39514754},"focusCanvas":true,"gdextensionLibs":[],"godotPoolSize":4};
+const words = document.getElementById('words'), fill = document.getElementById('fill');
+
+// A phone screen has three or more real pixels to every page pixel. Drawing at
+// two looks the same and is less than half the work.
+const trueRatio = window.devicePixelRatio || 1;
+if (trueRatio > 2) Object.defineProperty(window, 'devicePixelRatio', { get: () => 2 });
+
+// tools/build_web.py packs the two big files small and lists them here, with
+// their full sizes. The page unpacks them as they arrive.
+const PACKED = {"index.wasm": {"file": "index-wasm.bin", "packed": 10074695}, "index.pck": {"file": "index-pck.bin", "packed": 4899270}};
+const plainFetch = window.fetch.bind(window);
+const total = Object.values(PACKED).reduce((sum, p) => sum + p.packed, 0);
+let received = 0;
+window.fetch = async function (what, options) {
+	const name = String(what && what.url || what).split('?')[0].split('/').pop();
+	const packed = PACKED[name];
+	if (!packed) return plainFetch(what, options);
+	const answer = await plainFetch(packed.file);
+	if (!answer.ok) throw new Error('Could not load ' + packed.file + ' (' + answer.status + ')');
+	const counter = new TransformStream({ transform(chunk, out) {
+		received += chunk.byteLength;
+		fill.style.width = Math.min(100, 100 * received / total) + '%';
+		out.enqueue(chunk);
+	} });
+	const body = answer.body.pipeThrough(counter).pipeThrough(new DecompressionStream('gzip'));
+	return new Response(body, { headers: { 'Content-Type': name.endsWith('.wasm') ? 'application/wasm' : 'application/octet-stream' } });
+};
+
+// THE MUSIC. The browser plays it itself, piece by piece, so the game does not
+// have to be downloaded with an hour of music inside. web_music.gd calls this.
+window.LineMusic = (() => {
+	const el = new Audio();
+	el.preload = 'auto';
+	let context = null, gain = null, level = 0, want = false, onEnd = null, address = null, asked = 0;
+	el.addEventListener('ended', () => { want = false; if (onEnd) onEnd(); });
+	// Browsers allow sound only after a touch, and iPhones ignore an audio
+	// element's own volume: so it goes through a mixer made at the first touch.
+	const wake = () => {
+		if (!context) {
+			const Mixer = window.AudioContext || window.webkitAudioContext;
+			if (Mixer) {
+				context = new Mixer();
+				gain = context.createGain();
+				gain.gain.value = level;
+				context.createMediaElementSource(el).connect(gain).connect(context.destination);
+			}
+		}
+		if (context && context.state !== 'running') context.resume();
+		if (want && el.paused && el.src) el.play().catch(() => {});
+	};
+	for (const kind of ['touchend', 'mouseup', 'keydown']) window.addEventListener(kind, wake, true);
+	document.addEventListener('visibilitychange', () => {
+		if (document.hidden) el.pause(); else if (want && el.src) el.play().catch(() => {});
+	});
+	return {
+		async play(file) {
+			want = true;
+			const mine = ++asked;
+			try {
+				const answer = await plainFetch(file);
+				if (!answer.ok) throw new Error(answer.status);
+				const blob = await answer.blob();
+				if (mine !== asked) return;
+				if (address) URL.revokeObjectURL(address);
+				address = URL.createObjectURL(blob);
+				el.src = address;
+				if (want && context) await el.play();
+			} catch (e) { console.warn('No music:', file, String(e)); }
+		},
+		stop() { want = false; asked++; el.pause(); },
+		pause(on) { want = !on; if (on) el.pause(); else if (el.src && context) el.play().catch(() => {}); },
+		volume(v) { level = v; if (gain) gain.gain.value = v; },
+		whenDone(f) { onEnd = f; },
+		state: () => ({ want, playing: !el.paused, at: el.currentTime, level, file: !!el.src, error: el.error && el.error.message }),
+	};
+})();
+
+addEventListener('contextmenu', e => e.preventDefault());
+
+// THE START BUTTONS, once the game is loaded. A browser only goes full screen
+// in answer to a tap, so the page cannot do it by itself.
+function showStart() {
+	const status = document.getElementById('status'), page = document.documentElement;
+	const goFull = page.requestFullscreen || page.webkitRequestFullscreen;
+	const allowed = goFull && (document.fullscreenEnabled || document.webkitFullscreenEnabled);
+	const full = document.getElementById('full'), plain = document.getElementById('plain');
+	const play = () => { status.remove(); document.getElementById('canvas').focus(); };
+	document.getElementById('bar').remove();
+	document.getElementById('start').style.display = 'flex';
+	const iphone = /iPhone|iPod/.test(navigator.userAgent);
+	const fromIcon = navigator.standalone || matchMedia('(display-mode: standalone), (display-mode: fullscreen)').matches;
+	if (allowed || fromIcon) words.textContent = 'Ready for your orders.';
+	else if (iphone) words.textContent = "Safari's bars in the way? iPhones don't let a page hide them. Tap Share, then Add to Home Screen, and open the game from that icon.";
+	else words.textContent = 'Ready. (This browser does not allow full screen here.)';
+	if (!allowed) { full.remove(); plain.textContent = 'Play'; }
+	plain.onclick = play;
+	full.onclick = async () => {
+		try {
+			await goFull.call(page, { navigationUI: 'hide' });
+			// Android can also keep the picture sideways. Others refuse: no harm done.
+			if (screen.orientation && screen.orientation.lock) screen.orientation.lock('landscape').catch(() => {});
+			play();
+		} catch (e) {
+			full.remove();
+			plain.textContent = 'Play';
+			words.textContent = 'This browser would not go full screen, but you can still play.';
+		}
+	};
+}
+
+function fail(text) { document.getElementById('bar').remove(); words.textContent = text; }
+const missing = Engine.getMissingFeatures({ threads: false });
+if (missing.length) fail('This browser cannot run the game. It needs: ' + missing.join(', '));
+else if (!window.DecompressionStream) fail('This browser is too old for the game. Please update it.');
+else new Engine(CONFIG).startGame({}).then(
+	showStart,
+	e => { console.error(e); fail('The game could not start: ' + (e && e.message || e)); });
+</script>
+</body>
+</html>
+
